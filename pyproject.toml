@@ -1,0 +1,9 @@
+[project]
+name = "sniper-ema-atr"
+version = "1.0.0"
+description = "Sniper EMA 34/89 + ATR 14 Signal App"
+dependencies = ["flet>=0.25.0"]
+
+[tool.flet]
+org = "com.sniper.ema"
+product = "Sniper EMA ATR"
