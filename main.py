@@ -17,11 +17,27 @@ except Exception:
 
 
 # ==========================================
-# 0. GENERATOR SUARA NOTIFIKASI (TANPA FILE EKSTERNAL)
+# 0. HELPER KOMPATIBILITAS & GENERATOR SUARA
 # ==========================================
+def make_border(width: int, color: str):
+    if hasattr(ft, "Border") and hasattr(ft.Border, "all"):
+        return ft.Border.all(width, color)
+    if hasattr(ft, "border") and hasattr(ft.border, "all"):
+        return ft.border.all(width, color)
+    return None
+
+
+def make_padding(left: int = 0, right: int = 0, top: int = 0, bottom: int = 0):
+    if hasattr(ft, "Padding") and hasattr(ft.Padding, "only"):
+        return ft.Padding.only(left=left, right=right, top=top, bottom=bottom)
+    if hasattr(ft, "padding") and hasattr(ft.padding, "only"):
+        return ft.padding.only(left=left, right=right, top=top, bottom=bottom)
+    return 16
+
+
 def generate_alert_wav_uri() -> str:
     sample_rate = 22050
-    tones = [(880.0, 0.18), (0.0, 0.06), (1174.66, 0.28)]  # Nada chime A5 -> D6
+    tones = [(880.0, 0.18), (0.0, 0.06), (1174.66, 0.28)]
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
@@ -130,8 +146,8 @@ def analyze_market(candles: list, tf_label: str, digits: int = 2):
     ema89 = calc_ema(closes, 89)
     atr14 = calc_atr(candles, 14)
 
-    sig = candles[-2]        # Candle terakhir yang baru tutup sempurna
-    prev = candles[-3]       # Candle sebelumnya
+    sig = candles[-2]
+    prev = candles[-3]
     curr_open = candles[-1]["open"]
     curr_price = candles[-1]["close"]
 
@@ -140,7 +156,6 @@ def analyze_market(candles: list, tf_label: str, digits: int = 2):
     atr_val = atr14[-2]
     sl_dist = 1.5 * atr_val
 
-    # --- POIN 1: ARAH MOMENTUM & ANTI-SIDEWAYS ---
     slope34 = e34_now - e34_prev
     slope89 = e89_now - e89_prev
     ema_gap = abs(e34_now - e89_now)
@@ -176,7 +191,6 @@ def analyze_market(candles: list, tf_label: str, digits: int = 2):
             "poin3": f"ATR(14): {round(atr_val, digits)} | Jarak SL Standar: {round(sl_dist, digits)}",
         }
 
-    # --- POIN 3: SINYAL BATAL JIKA TEMBUS EMA 89 ---
     if is_bullish and sig["close"] < e89_now:
         return {
             "is_valid_signal": False,
@@ -205,7 +219,6 @@ def analyze_market(candles: list, tf_label: str, digits: int = 2):
             "poin3": f"Candle tutup penuh di atas EMA 89 ({round(e89_now, digits)}).",
         }
 
-    # --- SKENARIO BULLISH (FOKUS BUY) ---
     if is_bullish:
         touched_zone = (sig["low"] <= e34_now and sig["low"] >= e89_now) or (prev["low"] <= e34_now and prev["low"] >= e89_now)
         body = abs(sig["close"] - sig["open"])
@@ -251,7 +264,6 @@ def analyze_market(candles: list, tf_label: str, digits: int = 2):
                 "poin3": f"ATR(14): {round(atr_val, digits)} | Jarak SL (1.5x ATR): {round(sl_dist, digits)}",
             }
 
-    # --- SKENARIO BEARISH (FOKUS SELL) ---
     if is_bearish:
         touched_zone = (sig["high"] >= e34_now and sig["high"] <= e89_now) or (prev["high"] >= e34_now and prev["high"] <= e89_now)
         body = abs(sig["close"] - sig["open"])
@@ -309,7 +321,6 @@ def main(page: ft.Page):
     page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
     page.scroll = ft.ScrollMode.AUTO
 
-    # Inisialisasi Audio Player
     audio_player = None
     if fta is not None:
         try:
@@ -430,7 +441,6 @@ def main(page: ft.Page):
             except Exception:
                 pass
 
-    # Fitur Auto-Radar (Scan Otomatis tiap 30 detik)
     radar_state = {"active": False}
 
     def radar_worker():
@@ -448,6 +458,8 @@ def main(page: ft.Page):
     radar_switch = ft.Switch(label="Auto-Radar 30d", value=False, on_change=toggle_radar)
 
     ButtonCls = getattr(ft, "Button", None) or getattr(ft, "ElevatedButton")
+    OutlinedBtnCls = getattr(ft, "OutlinedButton", None) or getattr(ft, "TextButton", None) or ButtonCls
+
     scan_btn = ButtonCls(
         "CEK SINYAL VALID (3 POIN)",
         icon=getattr(ft.Icons, "RADAR", None),
@@ -458,17 +470,16 @@ def main(page: ft.Page):
         expand=True,
     )
 
-    test_sound_btn = ft.OutlinedButton(
+    test_sound_btn = OutlinedBtnCls(
         "Tes Bunyi",
         icon=getattr(ft.Icons, "VOLUME_UP", None),
         on_click=trigger_sound,
         height=40,
     )
 
-    # Kartu Utama Rencana Eksekusi (Kapan, Entry, SL, TP)
     execution_card = ft.Container(
         bgcolor="#1E293B",
-        border=ft.border.all(1, "#334155"),
+        border=make_border(1, "#334155"),
         border_radius=14,
         padding=14,
         content=ft.Column(
@@ -493,7 +504,6 @@ def main(page: ft.Page):
         ),
     )
 
-    # Kartu Detail Evaluasi 3 Poin
     detail_card = ft.Container(
         bgcolor="#1E293B",
         border_radius=14,
@@ -518,7 +528,7 @@ def main(page: ft.Page):
 
     main_container = ft.Container(
         width=420,
-        padding=ft.padding.only(left=16, right=16, top=12, bottom=24),
+        padding=make_padding(left=16, right=16, top=12, bottom=24),
         content=ft.Column(
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=10,
@@ -549,7 +559,7 @@ def main(page: ft.Page):
         ),
     )
 
-    page.add(ft.SafeArea(content=main_container))
+    page.add(ft.SafeArea(main_container))
 
 
 if hasattr(ft, "run"):
