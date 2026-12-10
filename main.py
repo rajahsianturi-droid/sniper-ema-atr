@@ -1,10 +1,11 @@
 import json
+import ssl
 import urllib.request
 import flet as ft
 
 
 # ==========================================
-# 1. PENGAMBIL DATA HARGA LIVE
+# 1. PENGAMBIL DATA HARGA LIVE (KOMPATIBEL ANDROID)
 # ==========================================
 def fetch_ohlc(symbol: str, interval: str = "15m", range_str: str = "5d"):
     ticker_map = {
@@ -17,7 +18,11 @@ def fetch_ohlc(symbol: str, interval: str = "15m", range_str: str = "5d"):
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval={interval}&range={range_str}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
 
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    with urllib.request.urlopen(req, timeout=12, context=ctx) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     result = data["chart"]["result"][0]
@@ -286,9 +291,10 @@ def main(page: ft.Page):
             loader.visible = False
             page.update()
 
-    scan_btn = ft.ElevatedButton(
+    ButtonCls = getattr(ft, "Button", None) or getattr(ft, "ElevatedButton")
+    scan_btn = ButtonCls(
         "CEK SINYAL VALID (3 POIN)",
-        icon=ft.Icons.RADAR,
+        icon=getattr(ft.Icons, "RADAR", None),
         on_click=run_scan,
         bgcolor=ft.Colors.AMBER_500,
         color=ft.Colors.BLACK,
@@ -327,4 +333,7 @@ def main(page: ft.Page):
     )
 
 
-ft.app(target=main)
+if hasattr(ft, "run"):
+    ft.run(main)
+else:
+    ft.app(target=main)
