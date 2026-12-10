@@ -1,8 +1,11 @@
 [project]
 name = "sniper-ema-atr"
-version = "1.0.0"
+version = "1.1.0"
 description = "Sniper EMA 34/89 + ATR 14 Signal App"
-dependencies = ["flet>=0.25.0"]
+dependencies = [
+    "flet>=0.25.0",
+    "flet-audio",
+]
 
 [tool.flet]
 org = "com.sniper.ema"
